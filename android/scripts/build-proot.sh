@@ -45,12 +45,13 @@ index=$repo/dists/stable/main/binary-aarch64/Packages.gz
 fetch_deb() {
   local package=$1 out=$2
   curl -fsSL --retry 3 -o "$work/index.gz" "$index"
-  gzip -dc "$work/index.gz" | awk -v pkg="$package" '
+  gzip -dc "$work/index.gz" > "$work/index.txt"
+  awk -v pkg="$package" '
     $1 == "Package:" { inside = ($2 == pkg) }
     inside && $1 == "Filename:" { file = $2 }
     inside && $1 == "SHA256:" { sum = $2 }
-    inside && file && sum { print file; print sum; exit }
-  ' > "$work/meta"
+    inside && file && sum && !done { print file; print sum; done = 1 }
+  ' "$work/index.txt" > "$work/meta"
   local path sum
   path=$(sed -n 1p "$work/meta"); sum=$(sed -n 2p "$work/meta")
   [[ -n $path && -n $sum ]] || { echo "package $package not found in the termux index" >&2; exit 1; }
