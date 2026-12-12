@@ -1,0 +1,9 @@
+{
+  "name": "orca-mobile-standalone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=24 <25" },
+  "scripts": { "start": "node daemon/main.ts", "test": "node --test tests/*.test.ts" }
+}
