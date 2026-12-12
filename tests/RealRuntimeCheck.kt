@@ -20,8 +20,8 @@ fun main(args: Array<String>) {
     try {
         val rootfs = installRuntime(work, { name ->
             when (name) {
-                "runtime/ubuntu-arm64.tar.gz" -> FileInputStream(archive)
-                "runtime/ubuntu-arm64.tar.gz.sha256" -> FileInputStream(manifest)
+                "runtime/ubuntu-arm64.tar.gz.bin" -> FileInputStream(archive)
+                "runtime/ubuntu-arm64.tar.gz.bin.sha256" -> FileInputStream(manifest)
                 else -> error("unexpected asset $name")
             }
         }) { path, mode -> Files.setAttribute(path, "unix:mode", mode) }
@@ -48,8 +48,8 @@ fun main(args: Array<String>) {
         }
         val second = installRuntime(work, { name ->
             when (name) {
-                "runtime/ubuntu-arm64.tar.gz" -> FileInputStream(archive)
-                "runtime/ubuntu-arm64.tar.gz.sha256" -> FileInputStream(manifest)
+                "runtime/ubuntu-arm64.tar.gz.bin" -> FileInputStream(archive)
+                "runtime/ubuntu-arm64.tar.gz.bin.sha256" -> FileInputStream(manifest)
                 else -> error("unexpected asset $name")
             }
         }) { path, mode -> Files.setAttribute(path, "unix:mode", mode) }

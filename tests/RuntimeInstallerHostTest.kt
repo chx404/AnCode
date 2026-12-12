@@ -11,7 +11,7 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.zip.GZIPOutputStream
 
-private const val ARCHIVE_PATH = "runtime/ubuntu-arm64.tar.gz"
+private const val ARCHIVE_PATH = "runtime/ubuntu-arm64.tar.gz.bin"
 private const val SUM_PATH = "$ARCHIVE_PATH.sha256"
 
 private fun digest(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes)

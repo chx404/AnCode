@@ -29,10 +29,10 @@ for binary in libproot.so libproot-loader.so; do
 done
 # BusyBox is optional: the image ships coreutils, and the app never launches it directly.
 [[ -f $libs/libbusybox.so ]] || printf 'build-apk: note: libbusybox.so absent, packaging without BusyBox applets\n'
-for asset in runtime/ubuntu-arm64.tar.gz runtime/ubuntu-arm64.tar.gz.sha256; do
+for asset in runtime/ubuntu-arm64.tar.gz.bin runtime/ubuntu-arm64.tar.gz.bin.sha256; do
   [[ -f android/app/src/main/assets/$asset ]] || fail "android/app/src/main/assets/$asset is missing; run runtime/build-runtime.sh"
 done
-(cd android/app/src/main/assets/runtime && sha256sum --check --status ubuntu-arm64.tar.gz.sha256) ||
+(cd android/app/src/main/assets/runtime && sha256sum --check --status ubuntu-arm64.tar.gz.bin.sha256) ||
   fail "runtime image does not match its SHA-256 manifest"
 
 flutter build apk --release --target-platform android-arm64

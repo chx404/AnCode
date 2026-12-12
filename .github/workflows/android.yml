@@ -96,12 +96,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p android/app/src/main/assets/runtime
-          if [[ -f android/app/src/main/assets/runtime/ubuntu-arm64.tar.gz ]]; then exit 0; fi
+          if [[ -f android/app/src/main/assets/runtime/ubuntu-arm64.tar.gz.bin ]]; then exit 0; fi
           curl -fsSL -o /tmp/node.tar.xz https://nodejs.org/dist/v24.11.1/node-v24.11.1-linux-arm64.tar.xz
           echo "6b0863fb9f627bf4a6c5948dce1de4398174a2e05dbe717503d828e211ca01f0  /tmp/node.tar.xz" | sha256sum --check
           ORCA_UBUNTU_IMAGE=ubuntu:24.04 bash runtime/build-runtime.sh /tmp/node.tar.xz \
             6b0863fb9f627bf4a6c5948dce1de4398174a2e05dbe717503d828e211ca01f0 /tmp/runtime-out
-          cp /tmp/runtime-out/ubuntu-arm64.tar.gz* android/app/src/main/assets/runtime/
+          cp /tmp/runtime-out/ubuntu-arm64.tar.gz android/app/src/main/assets/runtime/ubuntu-arm64.tar.gz.bin
+          # Regenerate the manifest so it names the packaged file.
+          ( cd android/app/src/main/assets/runtime && sha256sum ubuntu-arm64.tar.gz.bin > ubuntu-arm64.tar.gz.bin.sha256 )
 
       - name: pub get
         run: flutter pub get

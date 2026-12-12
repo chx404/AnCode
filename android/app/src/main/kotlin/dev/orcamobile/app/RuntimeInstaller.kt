@@ -31,7 +31,9 @@ internal class RuntimeInstaller(private val context: Context) {
     }
 }
 
-private const val ARCHIVE = "runtime/ubuntu-arm64.tar.gz"
+// aapt2 strips a trailing ".gz" from assets and stores them uncompressed, so the
+// gzip archive ships under a neutral suffix and is streamed through GZIPInputStream.
+private const val ARCHIVE = "runtime/ubuntu-arm64.tar.gz.bin"
 private const val MANIFEST = "$ARCHIVE.sha256"
 private const val STAGE_PREFIX = ".install-"
 private const val COMPLETE = ".complete-v1"
@@ -52,7 +54,7 @@ private const val OWNER_RWX = 0x1c0 // 0700
 private const val IMPLICIT_DIR_MODE = 0x1ed // 0755
 private const val MODE_MASK = 0x3ff // rwxrwxrwx + sticky; no setuid/setgid
 private val installMonitor = Any()
-private val checksumLine = Regex("([0-9a-fA-F]{64})(?:[ \\t]+\\*?ubuntu-arm64\\.tar\\.gz)?")
+private val checksumLine = Regex("([0-9a-fA-F]{64})(?:[ \\t]+\\*?ubuntu-arm64\\.tar\\.gz(?:\\.bin)?)?")
 private val hex = "0123456789abcdef"
 
 /** Asset streams are repeatable and immutable (the APK); parameters also allow host-side tests. */
