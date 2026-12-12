@@ -63,10 +63,11 @@ fetch_deb() {
 
 fetch_deb "libtalloc-static" "$work/libtalloc-static.deb"
 fetch_deb "libtalloc" "$work/libtalloc.deb"
-# The published static archive must be the version we expect.
-archive=$(ls "$work"/libtalloc-static/usr/lib/libtalloc.a 2>/dev/null | head -1 || true)
+# Termux packages install under their own prefix, so locate the files instead of
+# assuming a path.
+archive=$(find "$work/libtalloc-static" -name 'libtalloc*.a' -print -quit 2>/dev/null || true)
 [[ -n $archive ]] || { echo 'libtalloc.a missing from the static package' >&2; exit 1; }
-header=$(ls "$work"/libtalloc/usr/include/talloc.h 2>/dev/null | head -1 || true)
+header=$(find "$work/libtalloc" -name 'talloc.h' -print -quit 2>/dev/null || true)
 [[ -n $header ]] || { echo 'talloc.h missing from the package' >&2; exit 1; }
 
 git clone --depth 1 --branch "$ref" https://github.com/termux/proot "$work/proot" >/dev/null 2>&1 ||
