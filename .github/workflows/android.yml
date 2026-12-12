@@ -47,8 +47,15 @@ jobs:
           fi
           # `yes` dies with SIGPIPE once sdkmanager stops reading; that is not a failure.
           ( yes || true ) | "$sdkmanager" --licenses >/dev/null || true
-          "$sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          "$sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          # Termux's talloc is linked against a newer bionic, so prefer the newest
+          # NDK whose sysroot exports the same libc symbols (r28+).
+          mapfile -t ndks < <("$sdkmanager" --list 2>/dev/null | sed -n 's/^ *ndk;\([0-9][0-9.]*\) .*/\1/p' | sort -uV)
+          ndk_version=$(printf '%s\n' "${ndks[@]}" | grep '^28\.' | tail -1 || true)
+          ndk_version=${ndk_version:-27.3.13750724}
+          echo "installing ndk;$ndk_version"
+          "$sdkmanager" "ndk;$ndk_version"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk_version" >> "$GITHUB_ENV"
 
       - name: Gradle wrapper
         run: |
