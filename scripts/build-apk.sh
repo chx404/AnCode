@@ -24,9 +24,11 @@ libs=android/app/src/main/jniLibs/arm64-v8a
 mkdir -p -- "$libs"
 [[ -f $libs/liborca_pty.so ]] || bash android/scripts/build-pty.sh "$ndk" "$libs"
 [[ -f $libs/liborca_pty.so ]] || fail "liborca_pty.so was not produced"
-for binary in libproot.so libproot-loader.so libbusybox.so; do
-  [[ -f $libs/$binary ]] || fail "$libs/$binary is missing: supply the PRoot and BusyBox binaries (see docs/architecture.md)"
+for binary in libproot.so libproot-loader.so; do
+  [[ -f $libs/$binary ]] || fail "$libs/$binary is missing: run android/scripts/build-proot.sh (see docs/architecture.md)"
 done
+# BusyBox is optional: the image ships coreutils, and the app never launches it directly.
+[[ -f $libs/libbusybox.so ]] || printf 'build-apk: note: libbusybox.so absent, packaging without BusyBox applets\n'
 for asset in runtime/ubuntu-arm64.tar.gz runtime/ubuntu-arm64.tar.gz.sha256; do
   [[ -f android/app/src/main/assets/$asset ]] || fail "android/app/src/main/assets/$asset is missing; run runtime/build-runtime.sh"
 done
