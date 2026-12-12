@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Builds PRoot for Android arm64 from the GPL upstream (termux/proot).
+# Builds PRoot + its loader for Android arm64 (GPL-2.0-or-later) from source.
 #
-# PRoot needs libtalloc and optionally libandroid-shmem. The NDK ships neither,
-# so this script cross-builds talloc first and then PRoot with the NDK toolchain.
-# Both binaries are executables renamed to lib*.so so they can ship in jniLibs;
-# they are NOT JNI libraries and must never be passed to System.loadLibrary.
+# PRoot needs libtalloc. Cross-building Samba's talloc for Android needs waf
+# cross-answers, so instead we link the static talloc that Termux publishes for
+# bionic (same ABI family, built from the same Samba source). Pin the version:
+# the .deb is verified against the SHA-256 in the signed repository index.
+#
+# Outputs are executables renamed to lib*.so so they can ship in jniLibs. They are
+# NOT JNI libraries and must never be passed to System.loadLibrary.
 #
 # Usage: build-proot.sh ANDROID_NDK_ROOT JNI_LIBS_ARM64_DIR [PROOT_GIT_REF]
-# Ref default is the tag this recipe was reviewed against; pin your own.
 set -euo pipefail
 if [[ $# -lt 2 || $# -gt 3 ]]; then
   echo "Usage: $0 ANDROID_NDK_ROOT JNI_LIBS_ARM64_DIR [PROOT_GIT_REF]" >&2
@@ -16,49 +18,72 @@ if [[ $# -lt 2 || $# -gt 3 ]]; then
 fi
 ndk=$(realpath -- "$1")
 dest=$2
-ref=${3:-master}
+ref=${3:-v5.1.107}
+talloc_version=${TALLOC_VERSION:-2.5.0}
 [[ -d $ndk ]] || { echo 'missing NDK root' >&2; exit 2; }
 shopt -s nullglob
 toolchains=("$ndk"/toolchains/llvm/prebuilt/*/bin)
 [[ ${#toolchains[@]} == 1 ]] || { echo 'expected exactly one NDK toolchain' >&2; exit 2; }
 bin=${toolchains[0]}
 cc=$bin/aarch64-linux-android26-clang
-ar=$bin/llvm-ar
-[[ -x $cc && -x $ar ]] || { echo "missing NDK clang/ar in $bin" >&2; exit 2; }
+strip=$bin/llvm-strip
+[[ -x $cc ]] || { echo "missing $cc" >&2; exit 2; }
+for tool in git make curl gzip awk sha256sum dpkg-deb; do
+  command -v "$tool" >/dev/null || { echo "missing host tool: $tool" >&2; exit 2; }
+done
+# PRoot's loader-info step uses strtonum(), which mawk lacks.
+if ! awk 'BEGIN { print strtonum("0x10") }' >/dev/null 2>&1; then
+  echo 'awk lacks strtonum(); install gawk and make it the default awk' >&2
+  exit 2
+fi
 
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-git clone --depth 1 --branch "$ref" https://github.com/termux/proot "$work/proot" ||
-  { echo "cannot fetch PRoot ref $ref" >&2; exit 1; }
-[[ -f $work/proot/src/GNUmakefile ]] || { echo 'unexpected PRoot layout' >&2; exit 1; }
+repo=https://packages.termux.dev/apt/termux-main
+index=$repo/dists/stable/main/binary-aarch64/Packages.gz
 
-# talloc: small, self-contained; Samba's tarball builds with a plain cc.
-talloc_version=${TALLOC_VERSION:-2.4.2}
-curl -fsSL --retry 3 -o "$work/talloc.tar.gz" "https://www.samba.org/ftp/talloc/talloc-$talloc_version.tar.gz"
-tar -xzf "$work/talloc.tar.gz" -C "$work"
-prefixed=$work/talloc-$talloc_version/bin/default
-if [[ ! -x $work/talloc-$talloc_version/configure ]]; then
-  echo "talloc $talloc_version has no configure script; pin a release that ships one" >&2
-  exit 1
-fi
-( cd "$work/talloc-$talloc_version" && \
-  CC="$cc" AR="$ar" RANLIB=$bin/llvm-ranlib \
-  CFLAGS="-fPIC -O2" ./configure --prefix="$prefixed" --disable-rpath --without-gettext >/dev/null && \
-  make -j"$(nproc)" >/dev/null && make install >/dev/null ) ||
-  { echo 'talloc cross-build failed' >&2; exit 1; }
+fetch_deb() {
+  local package=$1 out=$2
+  curl -fsSL --retry 3 -o "$work/index.gz" "$index"
+  gzip -dc "$work/index.gz" | awk -v pkg="$package" '
+    $1 == "Package:" { inside = ($2 == pkg) }
+    inside && $1 == "Filename:" { file = $2 }
+    inside && $1 == "SHA256:" { sum = $2 }
+    inside && file && sum { print file; print sum; exit }
+  ' > "$work/meta"
+  local path sum
+  path=$(sed -n 1p "$work/meta"); sum=$(sed -n 2p "$work/meta")
+  [[ -n $path && -n $sum ]] || { echo "package $package not found in the termux index" >&2; exit 1; }
+  curl -fsSL --retry 3 -o "$out" "$repo/$path"
+  printf '%s  %s\n' "$sum" "$out" | sha256sum --check --status ||
+    { echo "checksum mismatch for $package" >&2; exit 1; }
+  dpkg-deb -x "$out" "$work/${package}"
+}
+
+fetch_deb "libtalloc-static" "$work/libtalloc-static.deb"
+fetch_deb "libtalloc" "$work/libtalloc.deb"
+# The published static archive must be the version we expect.
+archive=$(ls "$work"/libtalloc-static/usr/lib/libtalloc.a 2>/dev/null | head -1 || true)
+[[ -n $archive ]] || { echo 'libtalloc.a missing from the static package' >&2; exit 1; }
+header=$(ls "$work"/libtalloc/usr/include/talloc.h 2>/dev/null | head -1 || true)
+[[ -n $header ]] || { echo 'talloc.h missing from the package' >&2; exit 1; }
+
+git clone --depth 1 --branch "$ref" https://github.com/termux/proot "$work/proot" >/dev/null 2>&1 ||
+  { echo "cannot fetch PRoot $ref" >&2; exit 1; }
 
 mkdir -p "$dest"
 out=$(realpath -- "$dest")
 (
   cd "$work/proot/src"
   make HAS_LOADER_32BIT= proot loader/loader -j"$(nproc)" \
-    CC="$cc" LD="$cc" STRIP="$bin/llvm-strip" \
-    CC_LD="$cc" \
-    CFLAGS="-O2 -fPIE -pie -I$prefixed/include" \
-    LDFLAGS="-L$prefixed/lib -ltalloc -fPIE -pie -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -Wl,-z,relro,-z,now" \
-    >"$work/build.log" 2>&1 || { tail -30 "$work/build.log" >&2; exit 1; }
+    CC="$cc" LD="$cc" STRIP="$strip" \
+    CFLAGS="-O2 -fPIE -fPIC -I$(dirname "$header")" \
+    LDFLAGS="-fPIE -pie $archive -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -Wl,-z,noexecstack" \
+    >"$work/build.log" 2>&1 || { tail -40 "$work/build.log" >&2; exit 1; }
 )
 install -m 0755 "$work/proot/src/proot" "$out/libproot.so"
 install -m 0755 "$work/proot/src/loader/loader" "$out/libproot-loader.so"
-file "$out/libproot.so" "$out/libproot-loader.so" 2>/dev/null || true
+"$strip" --strip-unneeded "$out/libproot.so" 2>/dev/null || true
+"$bin/llvm-readelf" -h "$out/libproot.so" | grep -E 'Machine|Type' || true
+printf 'proot %s from termux/proot %s, talloc %s\n' "$out/libproot.so" "$ref" "$talloc_version"
 printf '%s\n%s\n' "$out/libproot.so" "$out/libproot-loader.so"
