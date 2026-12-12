@@ -73,6 +73,20 @@ header=$(find "$work/libtalloc" -name 'talloc.h' -print -quit 2>/dev/null || tru
 git clone --depth 1 --branch "$ref" https://github.com/termux/proot "$work/proot" >/dev/null 2>&1 ||
   { echo "cannot fetch PRoot $ref" >&2; exit 1; }
 
+# Termux's talloc is built against a newer bionic and calls rep_memset_explicit,
+# which older sysroots do not export. It is a memset that cannot be optimised
+# away, so provide that behaviour locally instead of requiring a newer libc.
+cat > "$work/talloc-compat.c" <<'EOF'
+#include <stddef.h>
+void *rep_memset_explicit(void *destination, int value, size_t count) {
+    unsigned char *bytes = (unsigned char *)destination;
+    while (count--) *bytes++ = (unsigned char)value;
+    __asm__ __volatile__("" : : "r"(destination) : "memory");
+    return destination;
+}
+EOF
+"$cc" -O2 -fPIC -c "$work/talloc-compat.c" -o "$work/talloc-compat.o"
+
 mkdir -p "$dest"
 out=$(realpath -- "$dest")
 (
@@ -80,7 +94,7 @@ out=$(realpath -- "$dest")
   make HAS_LOADER_32BIT= proot loader/loader -j"$(nproc)" \
     CC="$cc" LD="$cc" STRIP="$strip" OBJCOPY="$bin/llvm-objcopy" OBJDUMP="$bin/llvm-objdump" \
     CFLAGS="-O2 -fPIE -fPIC -I$(dirname "$header") -Wno-implicit-function-declaration -Wno-implicit-int -Wno-int-conversion -Wno-deprecated-declarations" \
-    LDFLAGS="-fPIE -pie $archive -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -Wl,-z,noexecstack" \
+    LDFLAGS="-fPIE -pie $work/talloc-compat.o $archive -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -Wl,-z,noexecstack" \
     >"$work/build.log" 2>&1 || { tail -40 "$work/build.log" >&2; exit 1; }
 )
 install -m 0755 "$work/proot/src/proot" "$out/libproot.so"
