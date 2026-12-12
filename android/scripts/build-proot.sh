@@ -37,6 +37,10 @@ talloc_version=${TALLOC_VERSION:-2.4.2}
 curl -fsSL --retry 3 -o "$work/talloc.tar.gz" "https://www.samba.org/ftp/talloc/talloc-$talloc_version.tar.gz"
 tar -xzf "$work/talloc.tar.gz" -C "$work"
 prefixed=$work/talloc-$talloc_version/bin/default
+if [[ ! -x $work/talloc-$talloc_version/configure ]]; then
+  echo "talloc $talloc_version has no configure script; pin a release that ships one" >&2
+  exit 1
+fi
 ( cd "$work/talloc-$talloc_version" && \
   CC="$cc" AR="$ar" RANLIB=$bin/llvm-ranlib \
   CFLAGS="-fPIC -O2" ./configure --prefix="$prefixed" --disable-rpath --without-gettext >/dev/null && \

@@ -31,12 +31,23 @@ jobs:
           flutter-version: 3.35.3
           cache: true
 
+      - name: QEMU for arm64 containers
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - name: Android SDK and NDK
         run: |
           set -euo pipefail
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
+          sdkmanager=$(command -v sdkmanager || true)
+          if [[ -z $sdkmanager ]]; then
+            candidate=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1 || true)
+            [[ -n $candidate ]] || { echo "sdkmanager not found under $ANDROID_HOME" >&2; exit 1; }
+            sdkmanager=$candidate
+          fi
+          # `yes` dies with SIGPIPE once sdkmanager stops reading; that is not a failure.
+          ( yes || true ) | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
 
       - name: Gradle wrapper
@@ -45,6 +56,7 @@ jobs:
           if [[ -f android/gradlew ]]; then exit 0; fi
           curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
           unzip -q /tmp/gradle.zip -d /tmp
+          mkdir -p /tmp/wrapper-init
           /tmp/gradle-8.14.3/bin/gradle -p /tmp/wrapper-init wrapper --gradle-version 8.14.3 --quiet
           cp /tmp/wrapper-init/gradlew /tmp/wrapper-init/gradlew.bat android/
           mkdir -p android/gradle/wrapper

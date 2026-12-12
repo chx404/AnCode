@@ -13,7 +13,12 @@ sdk=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}
 ndk=${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}
 [[ -n $ndk && -d $ndk ]] || fail "set ANDROID_NDK_HOME (r27+) to cross-build the native launcher"
 [[ -x android/gradlew ]] || fail "android/gradlew is missing; run 'gradle wrapper --gradle-version 8.14.3' in android/"
-grep -q 'flutter.sdk' android/local.properties 2>/dev/null || fail "android/local.properties needs flutter.sdk (flutter create generates it)"
+# Flutter normally writes this file; create it when CI checks out a bare tree.
+if ! grep -q '^flutter.sdk=' android/local.properties 2>/dev/null; then
+  flutter_root=$(flutter --version --machine | sed -n 's/.*"flutterRoot" *: *"\([^"]*\)".*/\1/p')
+  [[ -n $flutter_root ]] || fail "cannot determine flutter.sdk"
+  printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$flutter_root" "$sdk" > android/local.properties
+fi
 
 libs=android/app/src/main/jniLibs/arm64-v8a
 mkdir -p -- "$libs"

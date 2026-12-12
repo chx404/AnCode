@@ -29,10 +29,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets.getByName("main").assets.srcDir(engineAssets)
-    packaging.jniLibs {
-        useLegacyPackaging = true
-        // These .so entries are executable PIE or third-party loaders.
-        keepDebugSymbols += setOf("**/liborca_pty.so", "**/libproot*.so", "**/libbusybox.so")
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            // These .so entries are executable PIE or third-party loaders.
+            keepDebugSymbols += setOf("**/liborca_pty.so", "**/libproot*.so", "**/libbusybox.so")
+        }
+    }
+    buildTypes {
+        release {
+            // Sideload builds use the debug key until a release keystore is configured.
+            // Replace with a real signingConfig before publishing.
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 }
 kotlin { jvmToolchain(17) }
