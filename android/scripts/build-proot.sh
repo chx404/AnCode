@@ -18,7 +18,7 @@ if [[ $# -lt 2 || $# -gt 3 ]]; then
 fi
 ndk=$(realpath -- "$1")
 dest=$2
-ref=${3:-v5.1.107}
+ref=${3:-v5.1.107.105}
 talloc_version=${TALLOC_VERSION:-2.5.0}
 [[ -d $ndk ]] || { echo 'missing NDK root' >&2; exit 2; }
 shopt -s nullglob
