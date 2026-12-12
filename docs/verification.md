@@ -38,13 +38,22 @@
 - Dart VM 在本机 PRoot 内无法 JIT 执行用户程序（`dart file.dart` 静默退出 255），验证走 `dart compile exe` 的 AOT 产物；`dart analyze` 正常。
 - 本机 PRoot 下 `chroot` 内执行 `git add`/`git commit` 会偶发死循环（同一命令在 chroot 外正常）。因此镜像内冒烟默认不跑 Git，`ORCA_SMOKE_GIT=1` 可开启，但该路径在本机未取得稳定结果。这是模拟层问题，不代表镜像缺陷，仍需真机确认。
 
+## CI 已构建 APK（2026-12-12）
+
+- 运行：[`48968803021`](https://github.com/chx404/AnCode/actions/runs/48968803021)，提交 `adeeb4d`，14 个步骤全部成功。
+- 产物：`app-release.apk` 130.6 MB，`sha256 e2312f17ebc981bee2e6bb0cfa03c0fdb94de4365c6bf75f44d1b0d39aae0672`；工件 `orca-mobile-apk` 129,262,999 字节。
+- 打包内容：`lib/arm64-v8a/liborca_pty.so`（NDK 交叉编译）、`libproot.so`、`libproot-loader.so`（termux/proot `v5.1.107.105` + Termux bionic talloc 静态链接）、`assets/runtime/ubuntu-arm64.tar.gz`。
+- 签名：沿用 Flutter 模板的 debug keystore，仅用于侧载。
+- 流水线踩过的坑（均已在提交中修复）：sdkmanager 的 SIGPIPE、Gradle wrapper 缺 settings、talloc 的 waf 交叉编译、包索引 gzip SIGPIPE、Termux 包内路径、PRoot 标签不存在、新版 clang 的隐式声明报错、宿主 objcopy 不认 aarch64、`rep_memset_explicit` 链接失败、BusyBox 被误当必需项。
+- **未验证**：安装与运行。真机上的解包、PRoot 启动、保活、SELinux 行为都还没测。
+
 ## 本机未执行（因此未验证）
 
 | 项目 | 原因 | 需要的环境 |
 |---|---|---|
-| NDK 交叉编译 `liborca_pty.so` | 无 Android NDK | NDK r27+ 执行 `android/scripts/build-pty.sh` |
-| Gradle 装配 APK | 本机 aarch64，Flutter 官方 Linux SDK 只有 x64，`aapt2` 亦为 x64 | x64 主机或 `.github/workflows/android.yml` |
-| `libproot.so` / `libproot-loader.so` / `libbusybox.so` | 需 GPL 上游源码单独构建 | 见 [THIRD-PARTY](../THIRD-PARTY.md) |
+| 本机 NDK 交叉编译 | 无 Android NDK（CI 已用 NDK 28.2 完成） | — |
+| 真机安装与运行 | 无设备可测 | Android 8/10/14+ ARM64 手机 |
+| `libbusybox.so` | 未提供，不影响启动 | GPL 上游构建 |
 | Flutter UI 编译、xterm 终端 | 同 APK 一栏 | x64 主机 |
 | 设备行为：保活、Doze、native 目录执行、SELinux、16 KiB 页、PRoot 本身 | 无真机 | Android 8 / 10 / 14+ ARM64 |
 
