@@ -53,10 +53,16 @@ internal class EngineRuntime(private val context: Context) : AutoCloseable {
         executable("liborca_pty.so")
         rootfs = try {
             RuntimeInstaller(context).install()
-        } catch (error: java.io.FileNotFoundException) {
-            throw LaunchFailure("runtime_asset_missing")
-        } catch (error: java.io.IOException) {
-            throw LaunchFailure(if (error.message?.contains("space") == true) "runtime_insufficient_space" else "runtime_install_failed")
+        } catch (error: Exception) {
+            // Surface the real reason: the UI shows the code, and the suffix tells us
+            // exactly which check failed without needing adb.
+            val detail = (error.message ?: error.javaClass.simpleName).replace('\n', ' ').take(200)
+            val code = when {
+                error is java.io.FileNotFoundException -> "runtime_asset_missing"
+                detail.contains("free space") -> "runtime_insufficient_space"
+                else -> "runtime_install_failed"
+            }
+            throw LaunchFailure("$code: $detail")
         }
         if (closed.get()) throw LaunchFailure("stopped")
         for (dir in listOf(data, File(data, "home"), File(data, "repositories"), File(data, "state"), File(data, "tmp"))) dir.ensureDir()

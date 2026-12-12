@@ -122,3 +122,13 @@ jobs:
           name: orca-mobile-apk
           path: dist/*.apk
           if-no-files-found: error
+
+      # The exact image that ships in the APK, so installer failures can be
+      # reproduced off-device.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orca-runtime-image
+          path: android/app/src/main/assets/runtime/ubuntu-arm64.tar.gz.bin
+          if-no-files-found: warn
+          retention-days: 5
