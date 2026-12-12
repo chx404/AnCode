@@ -57,6 +57,8 @@ jobs:
           curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
           unzip -q /tmp/gradle.zip -d /tmp
           mkdir -p /tmp/wrapper-init
+          # Gradle 8 refuses to run any task in a directory without a settings file.
+          printf "rootProject.name = \"wrapper-init\"\n" > /tmp/wrapper-init/settings.gradle.kts
           /tmp/gradle-8.14.3/bin/gradle -p /tmp/wrapper-init wrapper --gradle-version 8.14.3 --quiet
           cp /tmp/wrapper-init/gradlew /tmp/wrapper-init/gradlew.bat android/
           mkdir -p android/gradle/wrapper
