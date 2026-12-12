@@ -17,6 +17,7 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.nio.file.StandardCopyOption
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.CREATE_NEW
@@ -229,12 +230,26 @@ private fun unpack(root: Path, openAsset: (String) -> InputStream, chmod: (Path,
         }
         checkArchive(Files.isRegularFile(target, NOFOLLOW_LINKS), "hard-link target is not a regular file")
         for (dest in chain) {
-            Files.createLink(dest, target) // mode is shared with the target inode, not taken from the link header
+            // mode is shared with the target inode, not taken from the link header
+            linkOrCopy(target, dest)
             hardlinks.remove(dest)
         }
     }
     directories.putIfAbsent(root, IMPLICIT_DIR_MODE)
     for ((path, mode) in directories.entries.sortedByDescending { it.key.nameCount }) chmod(path, mode)
+}
+
+/**
+ * Android app storage can refuse hard links (SELinux or a filesystem without
+ * them), which surfaced as `path -> path` FileSystemExceptions on device. Fall
+ * back to a copy so the tree still materialises; only deduplication is lost.
+ */
+internal fun linkOrCopy(target: Path, dest: Path) {
+    try {
+        Files.createLink(dest, target)
+    } catch (error: java.nio.file.FileSystemException) {
+        Files.copy(target, dest, StandardCopyOption.COPY_ATTRIBUTES, NOFOLLOW_LINKS)
+    }
 }
 
 private fun ensureDirectory(path: Path) {
