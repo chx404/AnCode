@@ -78,7 +78,7 @@ out=$(realpath -- "$dest")
 (
   cd "$work/proot/src"
   make HAS_LOADER_32BIT= proot loader/loader -j"$(nproc)" \
-    CC="$cc" LD="$cc" STRIP="$strip" \
+    CC="$cc" LD="$cc" STRIP="$strip" OBJCOPY="$bin/llvm-objcopy" OBJDUMP="$bin/llvm-objdump" \
     CFLAGS="-O2 -fPIE -fPIC -I$(dirname "$header") -Wno-implicit-function-declaration -Wno-implicit-int -Wno-int-conversion -Wno-deprecated-declarations" \
     LDFLAGS="-fPIE -pie $archive -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -Wl,-z,noexecstack" \
     >"$work/build.log" 2>&1 || { tail -40 "$work/build.log" >&2; exit 1; }
