@@ -14,3 +14,5 @@ android/app/src/main/assets/runtime/*.sha256
 android/app/src/main/jniLibs/arm64-v8a/libproot*.so
 android/app/src/main/jniLibs/arm64-v8a/libbusybox.so
 .idea/
+
+!android/app/orca-test.jks

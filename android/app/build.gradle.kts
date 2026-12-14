@@ -36,11 +36,20 @@ android {
             keepDebugSymbols += setOf("**/liborca_pty.so", "**/libproot*.so", "**/libbusybox.so")
         }
     }
+    signingConfigs {
+        create("sideload") {
+            // Public test key, committed on purpose so every CI build has the same
+            // signature and sideload updates install without uninstalling.
+            // Never use it for a published release.
+            storeFile = file("orca-test.jks")
+            storePassword = "orcatest"
+            keyAlias = "orca"
+            keyPassword = "orcatest"
+        }
+    }
     buildTypes {
         release {
-            // Sideload builds use the debug key until a release keystore is configured.
-            // Replace with a real signingConfig before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("sideload")
         }
     }
 }
